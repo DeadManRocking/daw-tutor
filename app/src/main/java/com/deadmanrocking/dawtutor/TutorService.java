@@ -333,10 +333,30 @@ public class TutorService extends Service implements Overlay.Actions {
         try {
             return gemini.ask(sys, note, wav, jpeg);
         } catch (GeminiClient.ApiException e) {
+            if (e.code == 429) {
+                // Free quota for this model is used up (each model has its own quota):
+                // try the Flash-Lite models, which allow far more free requests.
+                List<String> lites = GeminiClient.liteCandidates(gemini.listModels());
+                String current = gemini.model();
+                for (String m : lites) {
+                    if (m.equals(current)) continue;
+                    gemini.model(m);
+                    try {
+                        GeminiClient.Reply r = gemini.ask(sys, note, wav, jpeg);
+                        prefs.model(m);
+                        return r;
+                    } catch (GeminiClient.ApiException e2) {
+                        if (e2.code != 429 && e2.code != 404) throw e2;
+                    }
+                }
+                gemini.model(current);
+                throw e;
+            }
             if (e.code != 404) throw e;
-            // Model ID retired or renamed: pick the best available Flash model and retry once.
+            // Model ID retired or renamed: pick the best available model and retry once.
             List<String> models = gemini.listModels();
-            String pick = GeminiClient.pickFlash(models);
+            List<String> lites = GeminiClient.liteCandidates(models);
+            String pick = lites.isEmpty() ? GeminiClient.pickFlash(models) : lites.get(0);
             if (pick == null || pick.equals(gemini.model())) throw e;
             gemini.model(pick);
             prefs.model(pick);
@@ -346,7 +366,12 @@ public class TutorService extends Service implements Overlay.Actions {
 
     private static String friendlyError(int code, String msg) {
         String m = msg == null ? "" : msg.toLowerCase();
-        if (code == 429) return "Gemini's rate limit was hit. Wait about a minute, then tap me.";
+        if (code == 429) {
+            if (m.contains("perday") || m.contains("per day"))
+                return "Your free Gemini quota for today is used up on every model I tried. "
+                        + "It resets at midnight Pacific, or turn on billing for your key.";
+            return "Gemini's rate limit was hit. Wait about a minute, then tap me.";
+        }
         if (code == 400 && m.contains("api key")) return "Gemini rejected the API key. Open DAW Tutor and check it.";
         if (code == 403) return "Gemini refused the request. Check the API key and that the Gemini API is enabled.";
         if (code >= 500) return "Gemini is having trouble right now. Tap me to try again.";

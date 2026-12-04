@@ -5,12 +5,19 @@ import android.content.SharedPreferences;
 
 /** Small wrapper around SharedPreferences. */
 final class Prefs {
-    static final String DEFAULT_MODEL = "gemini-3.5-flash";
+    static final String DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
     private final SharedPreferences sp;
 
     Prefs(Context c) {
         sp = c.getSharedPreferences("dawtutor", Context.MODE_PRIVATE);
+        // One-time move off the plain Flash model, whose free tier is only ~20 requests/day.
+        if (!sp.getBoolean("liteMigrated", false)) {
+            if ("gemini-3.5-flash".equals(sp.getString("model", ""))) {
+                sp.edit().putString("model", DEFAULT_MODEL).apply();
+            }
+            sp.edit().putBoolean("liteMigrated", true).apply();
+        }
     }
 
     String apiKey() { return sp.getString("apiKey", ""); }

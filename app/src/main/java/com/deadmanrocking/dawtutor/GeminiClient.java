@@ -119,6 +119,18 @@ final class GeminiClient {
         return out;
     }
 
+    /** Flash-Lite models (far bigger free quota), newest first. */
+    static List<String> liteCandidates(List<String> models) {
+        List<String> out = new ArrayList<>();
+        for (String m : models) {
+            String n = m.toLowerCase();
+            if (n.contains("flash-lite") && !n.contains("preview") && !n.contains("exp")
+                    && !n.contains("latest")) out.add(m);
+        }
+        java.util.Collections.sort(out, java.util.Collections.reverseOrder());
+        return out;
+    }
+
     /** Picks the best default from a model list: newest plain Flash, else first entry. */
     static String pickFlash(List<String> models) {
         String best = null;
