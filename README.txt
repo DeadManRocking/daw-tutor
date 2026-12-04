@@ -33,6 +33,11 @@ SETUP (once)
    About 3 seconds later the tutor says hi and asks what you want to do.
 
 
+BACKUP: GROQ (optional)
+Paste a free Groq key (console.groq.com/keys) in the second key box. If Gemini hits its free limit,
+the tutor switches to Groq by itself (Whisper for your voice, a vision model for the screen).
+
+
 TWO BUDGETS
 $0 path: Gemini API free tier (default model gemini-3.5-flash). Requests per minute and per day
 are capped; if you hit a cap the tutor says to wait a minute. On the free tier Google may use

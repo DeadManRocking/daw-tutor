@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
 
     private Prefs prefs;
     private TextView micStatus, overlayStatus, notifStatus, runStatus;
-    private EditText keyField, modelField;
+    private EditText keyField, modelField, groqField;
     private Spinner dawSpinner, speedSpinner;
     private Button startButton;
     private CheckBox handsFreeBox;
@@ -110,6 +110,18 @@ public class MainActivity extends Activity {
         keyField.setText(prefs.apiKey());
         col.addView(keyField);
         col.addView(button("Get a free key", v -> openUrl("https://aistudio.google.com/apikey")));
+
+        col.addView(text("Optional backup: free Groq key. When Gemini says it hit its limit, "
+                + "the tutor switches to Groq by itself. Leave empty to skip.", 13));
+        groqField = new EditText(this);
+        groqField.setHint("Paste Groq key (starts with gsk_...)");
+        groqField.setInputType(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        groqField.setSingleLine(true);
+        groqField.setText(prefs.groqKey());
+        col.addView(groqField);
+        col.addView(button("Get a free Groq key", v -> openUrl("https://console.groq.com/keys")));
 
         col.addView(text("Model", 13));
         modelField = new EditText(this);
@@ -218,6 +230,7 @@ public class MainActivity extends Activity {
 
     private void save() {
         prefs.apiKey(keyField.getText().toString());
+        prefs.groqKey(groqField.getText().toString());
         String m = modelField.getText().toString().trim();
         prefs.model(m.isEmpty() ? Prefs.DEFAULT_MODEL : m);
         Daws.Profile d = selectedDaw();
@@ -228,8 +241,8 @@ public class MainActivity extends Activity {
 
     private void startTutor() {
         save();
-        if (prefs.apiKey().isEmpty()) {
-            toast("Paste your Gemini API key first.");
+        if (prefs.apiKey().isEmpty() && prefs.groqKey().isEmpty()) {
+            toast("Paste your Gemini or Groq API key first.");
             return;
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)

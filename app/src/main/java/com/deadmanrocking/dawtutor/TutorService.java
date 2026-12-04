@@ -55,6 +55,7 @@ public class TutorService extends Service implements Overlay.Actions {
     private VoiceCapture voice;
     private ScreenGrabber grabber;
     private GeminiClient gemini;
+    private GroqClient groq;
     private TextToSpeech tts;
     private boolean ttsReady;
     private AudioFocusRequest focusReq;
@@ -80,6 +81,7 @@ public class TutorService extends Service implements Overlay.Actions {
             if (newDaw != null && !newDaw.equals(daw.id)) {
                 daw = Daws.byId(newDaw);
                 gemini.clearHistory();
+                if (groq != null) groq.clearHistory();
                 updateNotification();
                 main.postDelayed(() -> sendTurn(null, false, "The learner switched to " + daw.name
                         + ". Say in one short sentence that you're ready to help in " + daw.name + "."), 2500);
@@ -102,6 +104,7 @@ public class TutorService extends Service implements Overlay.Actions {
         daw = Daws.byId(intent != null && intent.getStringExtra(EXTRA_DAW) != null
                 ? intent.getStringExtra(EXTRA_DAW) : prefs.dawId());
         gemini = new GeminiClient(prefs.apiKey(), prefs.model());
+        groq = prefs.groqKey().isEmpty() ? null : new GroqClient(prefs.groqKey());
         voice = new VoiceCapture(am);
 
         Intent data = intent != null ? intent.getParcelableExtra(EXTRA_RESULT_DATA) : null;
@@ -330,6 +333,20 @@ public class TutorService extends Service implements Overlay.Actions {
     private GeminiClient.Reply askWithModelFallback(String note, byte[] wav, byte[] jpeg)
             throws Exception {
         String sys = Daws.systemPrompt(daw);
+        if (prefs.apiKey().isEmpty() && groq != null) return groq.ask(sys, note, wav, jpeg);
+        try {
+            return askGemini(sys, note, wav, jpeg);
+        } catch (GeminiClient.ApiException e) {
+            // Gemini out of quota or down: use the Groq backup if a key was entered.
+            if (groq != null && (e.code == 429 || e.code >= 500)) {
+                return groq.ask(sys, note, wav, jpeg);
+            }
+            throw e;
+        }
+    }
+
+    private GeminiClient.Reply askGemini(String sys, String note, byte[] wav, byte[] jpeg)
+            throws Exception {
         try {
             return gemini.ask(sys, note, wav, jpeg);
         } catch (GeminiClient.ApiException e) {
@@ -368,9 +385,9 @@ public class TutorService extends Service implements Overlay.Actions {
         String m = msg == null ? "" : msg.toLowerCase();
         if (code == 429) {
             if (m.contains("perday") || m.contains("per day"))
-                return "Your free Gemini quota for today is used up on every model I tried. "
+                return "Your free quota for today is used up on every model I tried. "
                         + "It resets at midnight Pacific, or turn on billing for your key.";
-            return "Gemini's rate limit was hit. Wait about a minute, then tap me.";
+            return "The free rate limit was hit. Wait about a minute, then tap me.";
         }
         if (code == 400 && m.contains("api key")) return "Gemini rejected the API key. Open DAW Tutor and check it.";
         if (code == 403) return "Gemini refused the request. Check the API key and that the Gemini API is enabled.";

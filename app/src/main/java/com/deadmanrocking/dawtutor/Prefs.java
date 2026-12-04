@@ -23,6 +23,9 @@ final class Prefs {
     String apiKey() { return sp.getString("apiKey", ""); }
     void apiKey(String v) { sp.edit().putString("apiKey", v.trim()).apply(); }
 
+    String groqKey() { return sp.getString("groqKey", ""); }
+    void groqKey(String v) { sp.edit().putString("groqKey", v.trim()).apply(); }
+
     String model() { return sp.getString("model", DEFAULT_MODEL); }
     void model(String v) { sp.edit().putString("model", v.trim()).apply(); }
 
