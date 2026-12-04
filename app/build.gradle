@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.deadmanrocking.dawtutor'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.deadmanrocking.dawtutor'
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        // Fixed key kept in the repo so every CI build installs over the last one.
+        tutor {
+            storeFile file('tutor.keystore')
+            storePassword 'bltutor123'
+            keyAlias 'bltutor'
+            keyPassword 'bltutor123'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.tutor
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.tutor
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
