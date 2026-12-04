@@ -19,14 +19,37 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK parts
+        shell: bash
+        run: |
+          set +e
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME" > sdk.log 2>&1
+          yes | "$SDKM" --licenses >> sdk.log 2>&1
+          "$SDKM" "platforms;android-35" "build-tools;34.0.0" >> sdk.log 2>&1
+          rc=$?
+          cat sdk.log | tail -n 40
+          if [ $rc -ne 0 ]; then
+            echo "::error title=SDK step failed::$(tail -n 25 sdk.log | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          fi
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
 
       - name: Build APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        shell: bash
+        run: |
+          set +e
+          gradle :app:assembleDebug --no-daemon --stacktrace > build.log 2>&1
+          rc=$?
+          tail -n 60 build.log
+          if [ $rc -ne 0 ]; then
+            echo "::error title=Gradle build failed::$(grep -E 'error:|FAILED|What went wrong|Could not|Caused by|> ' build.log | head -n 40 | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          fi
 
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk DAW-Tutor.apk
